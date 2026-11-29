@@ -1,0 +1,8 @@
+#taskPagination{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;min-width:0}
+#taskPagination button{display:inline-grid;place-items:center;min-width:34px;height:34px;padding:0 9px;border:1px solid #dbe5f2;border-radius:8px;background:#fff;color:#456187;font:600 12px Inter,Arial,sans-serif;cursor:pointer;transition:background .15s,border-color .15s,color .15s,box-shadow .15s}
+#taskPagination button:hover:not(:disabled):not(.page-current){border-color:#9dbcf0;background:#f3f7ff;color:#075be5}
+#taskPagination button.page-current{border-color:#0862f1;background:linear-gradient(135deg,#1674ff,#0756df);color:#fff;box-shadow:0 3px 8px #075be533}
+#taskPagination button:disabled{background:#f7f9fc;color:#b2bfd1;cursor:not-allowed}
+#taskPagination .page-ellipsis{min-width:18px;text-align:center;color:#8191a9;font-size:13px}
+#taskPagination button:focus-visible{outline:3px solid #78a8ff66;outline-offset:2px}
+@media(max-width:700px){#taskPagination{justify-content:flex-start;gap:5px}#taskPagination button{min-width:32px;height:32px;padding:0 7px}}

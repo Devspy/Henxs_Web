@@ -4,6 +4,7 @@ let events = [];
 let selected = null;
 let detail = null;
 let currentPage = 1;
+let loadingMoreEvents = false;
 const EVENTS_PER_PAGE = 15;
 const value = (...values) => values.find(v => v !== undefined && v !== null && v !== '') ?? '—';
 const get = (obj, ...keys) => value(...keys.map(key => obj?.[key]));
@@ -22,7 +23,58 @@ const eventTypeLabel = e => moduleKey(e).includes('manhole') ? 'Open Manhole' : 
 const moduleClass = e => moduleKey(e).includes('pothole') ? 'pothole' : moduleKey(e).includes('garbage') ? 'garbage' : moduleKey(e).includes('manhole') ? 'manhole' : 'other';
 const moduleSymbol = e => moduleClass(e) === 'pothole' ? '▲' : moduleClass(e) === 'garbage' ? '▤' : moduleClass(e) === 'manhole' ? '◉' : '•';
 const isPothole = e => moduleKey(e).includes('pothole');
-const listFrom = data => Array.isArray(data) ? data : (data?.events || data?.items || data?.results || (Array.isArray(data?.data) ? data.data : []));
+function listFrom(data) {
+  if (Array.isArray(data)) return data;
+  if (!data || typeof data !== 'object') return [];
+  for (const key of ['events', 'items', 'results', 'data']) {
+    const nested = data[key];
+    if (Array.isArray(nested)) return nested;
+    if (nested && typeof nested === 'object') {
+      const items = listFrom(nested);
+      if (items.length) return items;
+    }
+  }
+  return [];
+}
+async function fetchEventPage(page) {
+    const response = await apiFetch(`/api/events?page=${page}&page_size=100`);
+    if (!response.ok) throw new Error(`Unable to load events (${response.status}).`);
+    return listFrom(await response.json());
+}
+function refreshEventOptionsAndStats() {
+  const selectedModule = $('#moduleFilter').value;
+  const selectedZone = $('#zoneFilter').value;
+  const selectedStatus = $('#statusFilter').value;
+  const modules = [...new Set(events.map(e => eventType(e.raw)).filter(Boolean))].sort();
+  const zones = [...new Set(events.map(e => e.zone).filter(v => v && v !== '—'))].sort();
+  const statuses = [...new Set(events.map(e => e.status).filter(v => v && v !== '—'))].sort();
+  $('#moduleFilter').innerHTML = '<option>All Modules</option>' + modules.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(eventTypeLabel({event_type:v}))}</option>`).join('');
+  $('#zoneFilter').innerHTML = '<option>All Zones</option>' + zones.map(v => `<option>${escapeHtml(v)}</option>`).join('');
+  $('#statusFilter').innerHTML = '<option>All Status</option>' + statuses.map(v => `<option>${escapeHtml(v)}</option>`).join('');
+  if (modules.includes(selectedModule)) $('#moduleFilter').value = selectedModule;
+  if (zones.includes(selectedZone)) $('#zoneFilter').value = selectedZone;
+  if (statuses.includes(selectedStatus)) $('#statusFilter').value = selectedStatus;
+  const stats=document.querySelectorAll('.history-stat strong');
+  if(stats.length>=3){stats[0].textContent=events.filter(e=>isPothole(e.raw)).length;stats[1].textContent=events.filter(e=>moduleKey(e.raw).includes('garbage')).length;stats[2].textContent=events.filter(e=>moduleKey(e.raw).includes('manhole')).length;}
+}
+async function loadRemainingEvents(page) {
+  loadingMoreEvents = true;
+  render();
+  try {
+    for (;; page++) {
+      const batch = await fetchEventPage(page);
+      events.push(...batch.map(normalize));
+      refreshEventOptionsAndStats();
+      render();
+      if (batch.length < 100) break;
+    }
+  } catch (err) {
+    toast(`${err.message} Some events may not have loaded.`);
+  } finally {
+    loadingMoreEvents = false;
+    render();
+  }
+}
 const escapeHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2600); }
 function extractOperators(payload) { if(Array.isArray(payload)) return payload; if(!payload||typeof payload!=='object') return []; for(const key of ['users','items','results','data']) { const nested=payload[key]; if(Array.isArray(nested)) return nested; const result=extractOperators(nested); if(result.length) return result; } return []; }
@@ -79,7 +131,7 @@ function render() {
   const shown = filtered.slice(start, start + EVENTS_PER_PAGE);
   $('#eventRows').innerHTML = shown.map(e => { const url=mapUrl(e), location=e.location==='—'?'GPS Coordinates':e.location; return `<tr class="event-row ${e.id===selected?.id?'chosen':''}" data-id="${escapeHtml(e.id)}"><td class="task-id">${escapeHtml(e.id)}</td><td class="event-module"><span class="module-icon ${moduleClass(e.raw)}" aria-hidden="true">${moduleSymbol(e.raw)}</span>${escapeHtml(eventTypeLabel(e.raw))}</td><td>${escapeHtml(e.vehicle)}</td><td class="event-location"><span>${escapeHtml(location)}</span>${url?`<a class="event-map-link" href="${url}" target="_blank" rel="noopener noreferrer" aria-label="Open ${escapeHtml(location)} in Google Maps" title="Open location in Google Maps"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 15s5-4.4 5-8A5 5 0 1 0 3 7c0 3.6 5 8 5 8Zm0-6.2A1.8 1.8 0 1 1 8 5.2a1.8 1.8 0 0 1 0 3.6Z"/></svg><span>Map</span></a>`:''}</td><td>${escapeHtml(e.zone)}</td><td>${escapeHtml(formatIndianDateTime(e.time))}</td><td><span class="status ${badgeClass(e.status)}">${escapeHtml(e.status)}</span></td><td class="actions"><button class="view-btn" data-view="${escapeHtml(e.id)}" title="View">View</button></td></tr>`; }).join('');
   $('#eventCount').textContent = filtered.length;
-  $('#showingText').textContent = `Showing ${filtered.length ? start + 1 : 0} to ${Math.min(start + shown.length, filtered.length)} of ${filtered.length} events`;
+  $('#showingText').textContent = `Showing ${filtered.length ? start + 1 : 0} to ${Math.min(start + shown.length, filtered.length)} of ${filtered.length} events${loadingMoreEvents ? ' · Loading more…' : ''}`;
   renderPagination(pageCount);
   document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => show(b.dataset.view));
   document.querySelectorAll('.event-row').forEach(el => el.onclick = ev => { if (!ev.target.closest('button,a')) show(el.dataset.id); });
@@ -263,18 +315,12 @@ async function downloadEvent(id) {
 }
 async function initialize() {
   try {
-    const response = await apiFetch('/api/events'); if (!response.ok) throw new Error(`Unable to load events (${response.status}).`);
-    events = listFrom(await response.json()).map(normalize);
-    const modules = [...new Set(events.map(e => eventType(e.raw)).filter(Boolean))].sort();
-    const zones = [...new Set(events.map(e => e.zone).filter(v => v && v !== '—'))].sort();
-    const statuses = [...new Set(events.map(e => e.status).filter(v => v && v !== '—'))].sort();
-    $('#moduleFilter').innerHTML = '<option>All Modules</option>' + modules.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(eventTypeLabel({event_type:v}))}</option>`).join('');
-    $('#zoneFilter').innerHTML = '<option>All Zones</option>' + zones.map(v => `<option>${escapeHtml(v)}</option>`).join('');
-    $('#statusFilter').innerHTML = '<option>All Status</option>' + statuses.map(v => `<option>${escapeHtml(v)}</option>`).join('');
-    const stats=document.querySelectorAll('.history-stat strong');
-    if(stats.length>=3){stats[0].textContent=events.filter(e=>isPothole(e.raw)).length;stats[1].textContent=events.filter(e=>moduleKey(e.raw).includes('garbage')).length;stats[2].textContent=events.filter(e=>moduleKey(e.raw).includes('manhole')).length;}
+    const firstPage = await fetchEventPage(1);
+    events = firstPage.map(normalize);
+    refreshEventOptionsAndStats();
     render(); document.querySelector('.history-layout').classList.add('detail-hidden');
     if (!events.length) $('#eventRows').innerHTML='<tr><td colspan="9">No events found.</td></tr>';
+    if (firstPage.length === 100) loadRemainingEvents(2);
   } catch (err) { $('#eventRows').innerHTML=`<tr><td colspan="9">${escapeHtml(err.message)}</td></tr>`; toast(err.message); }
 }
 $('#eventSearch').addEventListener('input',()=>{currentPage=1;render()}); $('#globalSearch').addEventListener('input',e=>{$('#eventSearch').value=e.target.value;currentPage=1;render()});

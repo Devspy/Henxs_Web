@@ -85,7 +85,11 @@ function renderPagination(pageCount){
   if(pageCount<=1)return;
   const button=(label,page,disabled=false,current=false)=>{const element=document.createElement('button');element.type='button';element.textContent=label;element.disabled=disabled;if(current)element.className='page-current';element.onclick=()=>{currentPage=page;renderRows()};pagination.append(element)};
   button('‹',currentPage-1,currentPage===1);
-  for(let page=1;page<=pageCount;page++)button(String(page),page,false,page===currentPage);
+  const first=Math.max(1,Math.min(currentPage-2,pageCount-4)),last=Math.min(pageCount,first+4);
+  const ellipsis=()=>{const marker=document.createElement('span');marker.className='page-ellipsis';marker.textContent='...';pagination.append(marker)};
+  if(first>1){button('1',1,false,currentPage===1);if(first>2)ellipsis()}
+  for(let page=first;page<=last;page++)button(String(page),page,false,page===currentPage);
+  if(last<pageCount){if(last<pageCount-1)ellipsis();button(String(pageCount),pageCount,false,currentPage===pageCount)}
   button('›',currentPage+1,currentPage===pageCount);
 }
 function taskLocationMarkup(task){
