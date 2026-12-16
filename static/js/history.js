@@ -50,10 +50,10 @@ function refreshEventOptionsAndStats() {
   const statuses = [...new Set(events.map(e => e.status).filter(v => v && v !== '—'))].sort();
   $('#moduleFilter').innerHTML = '<option>All Modules</option>' + modules.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(eventTypeLabel({event_type:v}))}</option>`).join('');
   $('#zoneFilter').innerHTML = '<option>All Zones</option>' + zones.map(v => `<option>${escapeHtml(v)}</option>`).join('');
-  $('#statusFilter').innerHTML = '<option>All Status</option>' + statuses.map(v => `<option>${escapeHtml(v)}</option>`).join('');
+  $('#statusFilter').innerHTML = '<option>All Status</option><option value="Resolved">Resolved</option>' + statuses.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
   if (modules.includes(selectedModule)) $('#moduleFilter').value = selectedModule;
   if (zones.includes(selectedZone)) $('#zoneFilter').value = selectedZone;
-  if (statuses.includes(selectedStatus)) $('#statusFilter').value = selectedStatus;
+  if (selectedStatus === 'Resolved' || statuses.includes(selectedStatus)) $('#statusFilter').value = selectedStatus;
   const stats=document.querySelectorAll('.history-stat strong');
   if(stats.length>=3){stats[0].textContent=events.filter(e=>isPothole(e.raw)).length;stats[1].textContent=events.filter(e=>moduleKey(e.raw).includes('garbage')).length;stats[2].textContent=events.filter(e=>moduleKey(e.raw).includes('manhole')).length;}
 }
@@ -124,7 +124,7 @@ function render() {
   const filtered = events.filter(e => (!q || Object.values(e).join(' ').toLowerCase().includes(q)) &&
     withinDateRange(e, from, to) &&
     (module === 'All Modules' || (module === 'Pothole' ? isPothole(e.raw) : eventType(e.raw).toLowerCase() === module.toLowerCase())) &&
-    (zone === 'All Zones' || e.zone === zone) && (status === 'All Status' || e.status === status));
+    (zone === 'All Zones' || e.zone === zone) && (status === 'All Status' || (status === 'Resolved' ? /resolved|complete|closed|done|finished/i.test(e.status) : e.status === status)));
   const pageCount = Math.max(1, Math.ceil(filtered.length / EVENTS_PER_PAGE));
   currentPage = Math.min(currentPage, pageCount);
   const start = (currentPage - 1) * EVENTS_PER_PAGE;
@@ -318,6 +318,7 @@ async function initialize() {
     const firstPage = await fetchEventPage(1);
     events = firstPage.map(normalize);
     refreshEventOptionsAndStats();
+    if (new URLSearchParams(window.location.search).get('status')?.toLowerCase() === 'resolved') $('#statusFilter').value = 'Resolved';
     render(); document.querySelector('.history-layout').classList.add('detail-hidden');
     if (!events.length) $('#eventRows').innerHTML='<tr><td colspan="9">No events found.</td></tr>';
     if (firstPage.length === 100) loadRemainingEvents(2);
