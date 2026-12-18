@@ -4,8 +4,9 @@ import uuid
 from functools import wraps
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+from urllib.parse import urlencode
 
-from flask import Flask, render_template, jsonify, request, redirect, session, url_for
+from flask import Flask, render_template, jsonify, request, redirect, session, url_for, Response
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY") or "086572984a483fa35d308c32dbad584c9dd21cbc726a7f8a0a049cb4da7b55bc"
@@ -13,6 +14,7 @@ AUTH_LOGIN_URL = "https://api.henxs.tech/api/v1/auth/login"
 AUTH_LOGOUT_URL = "https://api.henxs.tech/api/v1/auth/logout"
 USERS_API_URL = "https://api.henxs.tech/api/v1/users"
 EVENTS_API_URL = "https://api.henxs.tech/api/v1/events"
+EVENTS_REPORT_URL = "https://api.henxs.tech/api/v1/reports/events.xlsx"
 EMAIL_API_URL = "https://api.henxs.tech/api/v1/email/send"
 
 
@@ -163,6 +165,39 @@ def manhole_detection():
 @login_required
 def analytics():
     return render_template("analytics.html")
+
+@app.route("/api/reports/events.xlsx", methods=["GET"])
+@login_required
+def download_events_excel():
+    authorization = request.headers.get("Authorization", "")
+    if not authorization.startswith("Bearer "):
+        return jsonify({"detail": "A bearer access token is required."}), 401
+    start_date = request.args.get("start_date", "").strip()
+    end_date = request.args.get("end_date", "").strip()
+    report_url = EVENTS_REPORT_URL
+    if start_date and end_date:
+        report_url = f"{report_url}?{urlencode({'start_date': start_date, 'end_date': end_date})}"
+    upstream_request = Request(
+        report_url,
+        headers={"Accept": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Authorization": authorization},
+        method="GET",
+    )
+    try:
+        with urlopen(upstream_request, timeout=60) as upstream:
+            return Response(
+                upstream.read(),
+                status=upstream.status,
+                content_type=upstream.headers.get("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+                headers={"Content-Disposition": 'attachment; filename="Henxs Events Report.xlsx"'},
+            )
+    except HTTPError as error:
+        try:
+            result = json.loads(error.read().decode("utf-8"))
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            result = {"detail": "Unable to download the Excel report."}
+        return jsonify(result), error.code
+    except (URLError, TimeoutError):
+        return jsonify({"detail": "Unable to reach the report service. Please try again."}), 502
 
 @app.route("/garbage-detection")
 @login_required

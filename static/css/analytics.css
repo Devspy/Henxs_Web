@@ -2,3 +2,5 @@
 
 .analytics-filters .date-filter{display:flex;align-items:center;gap:7px;min-width:0;height:42px;padding:0 8px;border:1px solid #dce7f5;border-radius:9px;background:#fff;color:#1553bd;font-size:12px;font-weight:600;white-space:nowrap}.analytics-filters input[type=date]{box-sizing:border-box;width:144px;min-width:0;height:34px;padding:0 8px;border:1px solid #dfe7f2;border-radius:7px;color:#354a70;background:#fff;font:inherit;font-weight:500;outline:none}.analytics-filters input[type=date]:focus{border-color:#6b9df1;box-shadow:0 0 0 2px #4085ee1c}.empty-state{margin:22px auto;color:#7888a3;font-size:12px;text-align:center}.activity-panel,.activity-table{display:none}
 .zone-bar.manhole{background:#10a98e}.rank-fill.teal{background:#10a98e}.rank-row{grid-template-columns:105px 1fr 38px}
+
+.analytics-filters .excel-download{background:#2e9b57;border-color:#2e9b57;color:#fff}.analytics-filters .excel-download:hover{background:#258248;border-color:#258248}.analytics-filters .excel-download:disabled{opacity:.7;cursor:wait}

@@ -184,5 +184,17 @@ async function downloadAnalyticsPdf(){
   const button=$('#downloadReport'),label=button.textContent;button.disabled=true;button.textContent='Preparing PDF...';
   try{const canvas=reportCanvas(),blob=await new Promise((resolve,reject)=>canvas.toBlob(result=>result?resolve(result):reject(new Error('Could not create the PDF report image.')),'image/jpeg',.94)),jpeg=new Uint8Array(await blob.arrayBuffer()),pdf=pdfFromJpeg(jpeg,canvas.width,canvas.height),url=URL.createObjectURL(new Blob([pdf],{type:'application/pdf'})),link=document.createElement('a'),date=indianDateKey(new Date());link.href=url;link.download=`analytics-report-${date}.pdf`;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);$('#toast').textContent='PDF report downloaded.';$('#toast').classList.add('show');setTimeout(()=>$('#toast').classList.remove('show'),2400);}catch(error){$('#toast').textContent=error.message||'Could not download the PDF report.';$('#toast').classList.add('show');setTimeout(()=>$('#toast').classList.remove('show'),3000);}finally{button.disabled=false;button.textContent=label;}
 }
+async function downloadAnalyticsExcel(){
+  const button=$('#downloadExcel'),label=button.textContent;button.disabled=true;button.textContent='Downloading...';
+  try{
+    const params=new URLSearchParams(),startDate=$('#dateFrom').value;
+    if(startDate){const today=new Date(),endDate=$('#dateTo').value||`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;params.set('start_date',startDate);params.set('end_date',endDate)}
+    const query=params.toString(),response=await apiFetch(`/api/reports/events.xlsx${query?`?${query}`:''}`,{headers:{Accept:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}});
+    if(!response.ok){const detail=await response.json().catch(()=>({}));throw new Error(detail.detail||`Unable to download the Excel report (${response.status}).`)}
+    const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='Henxs Events Report.xlsx';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    $('#toast').textContent='Excel report downloaded.';$('#toast').classList.add('show');setTimeout(()=>$('#toast').classList.remove('show'),2400);
+  }catch(error){$('#toast').textContent=error.message||'Could not download the Excel report.';$('#toast').classList.add('show');setTimeout(()=>$('#toast').classList.remove('show'),3000)}finally{button.disabled=false;button.textContent=label}
+}
+$('#downloadExcel').addEventListener('click',downloadAnalyticsExcel);
 $('#downloadReport').addEventListener('click',downloadAnalyticsPdf);
 initialize();
