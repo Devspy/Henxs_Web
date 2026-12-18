@@ -54,8 +54,6 @@ function refreshEventOptionsAndStats() {
   if (modules.includes(selectedModule)) $('#moduleFilter').value = selectedModule;
   if (zones.includes(selectedZone)) $('#zoneFilter').value = selectedZone;
   if (selectedStatus === 'Resolved' || statuses.includes(selectedStatus)) $('#statusFilter').value = selectedStatus;
-  const stats=document.querySelectorAll('.history-stat strong');
-  if(stats.length>=3){stats[0].textContent=events.filter(e=>isPothole(e.raw)).length;stats[1].textContent=events.filter(e=>moduleKey(e.raw).includes('garbage')).length;stats[2].textContent=events.filter(e=>moduleKey(e.raw).includes('manhole')).length;}
 }
 async function loadRemainingEvents(page) {
   loadingMoreEvents = true;
@@ -125,6 +123,8 @@ function render() {
     withinDateRange(e, from, to) &&
     (module === 'All Modules' || (module === 'Pothole' ? isPothole(e.raw) : eventType(e.raw).toLowerCase() === module.toLowerCase())) &&
     (zone === 'All Zones' || e.zone === zone) && (status === 'All Status' || (status === 'Resolved' ? /resolved|complete|closed|done|finished/i.test(e.status) : e.status === status)));
+  const stats=document.querySelectorAll('.history-stat strong');
+  if(stats.length>=3){stats[0].textContent=filtered.filter(e=>isPothole(e.raw)).length;stats[1].textContent=filtered.filter(e=>moduleKey(e.raw).includes('garbage')).length;stats[2].textContent=filtered.filter(e=>moduleKey(e.raw).includes('manhole')).length;}
   const pageCount = Math.max(1, Math.ceil(filtered.length / EVENTS_PER_PAGE));
   currentPage = Math.min(currentPage, pageCount);
   const start = (currentPage - 1) * EVENTS_PER_PAGE;
